@@ -6,6 +6,8 @@
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-05
+
 ### Changed
 
 - **FR** Les jetons Sanctum expirent par défaut 8 heures après la connexion (`KEYCLOAK_SANCTUM_TOKEN_EXPIRATION=480`). Une valeur vide supprime la limite.
@@ -80,6 +82,8 @@
 - **FR** Commande `keycloak-sanctum:install`, événements `KeycloakLogin` et `KeycloakLogout`, points de personnalisation.
   **EN** `keycloak-sanctum:install` command, `KeycloakLogin` and `KeycloakLogout` events, customization hooks.
 
+[1.1.0]: https://github.com/kaveraa/laravel-keycloak-sanctum/compare/v1.0.4...v1.1.0
+[1.0.4]: https://github.com/kaveraa/laravel-keycloak-sanctum/compare/v1.0.3...v1.0.4
 [1.0.3]: https://github.com/kaveraa/laravel-keycloak-sanctum/compare/v1.0.2...v1.0.3
 [1.0.2]: https://github.com/kaveraa/laravel-keycloak-sanctum/compare/v1.0.1...v1.0.2
 [1.0.1]: https://github.com/kaveraa/laravel-keycloak-sanctum/compare/v1.0.0...v1.0.1
