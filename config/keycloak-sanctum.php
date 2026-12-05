@@ -112,7 +112,9 @@ return [
     | Sanctum token
     |--------------------------------------------------------------------------
     |
-    | expiration: maximum lifetime of the token, in minutes (null = unlimited).
+    | expiration: maximum lifetime of the token, in minutes (8 hours by default,
+    | empty = unlimited). Run `php artisan sanctum:prune-expired` every day to
+    | delete the expired tokens.
     |
     | idle_timeout: logout after this number of minutes without any request
     | (null = disabled). Only the tokens created by this package are affected.
@@ -121,7 +123,7 @@ return [
 
     'token' => [
         'name' => 'keycloak',
-        'expiration' => env('KEYCLOAK_SANCTUM_TOKEN_EXPIRATION'),
+        'expiration' => env('KEYCLOAK_SANCTUM_TOKEN_EXPIRATION', 480),
         'idle_timeout' => env('KEYCLOAK_SANCTUM_IDLE_TIMEOUT'),
     ],
 

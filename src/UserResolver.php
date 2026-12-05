@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Kaveraa\KeycloakSanctum;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Kaveraa\KeycloakSanctum\Exceptions\KeycloakException;
 
 /**
@@ -38,6 +39,11 @@ class UserResolver
             throw new KeycloakException("Le jeton Keycloak ne contient pas le claim \"{$claim}\" utilisé pour identifier l'utilisateur.");
         }
 
+        // Anyone can put any e-mail in Keycloak when the realm does not verify it
+        if ($claim === 'email' && ($claims['email_verified'] ?? false) !== true) {
+            throw new KeycloakException("L'e-mail de l'utilisateur n'est pas vérifié dans Keycloak.");
+        }
+
         $attributes = $this->attributes($claims);
         $model = $this->model();
         $user = $model->newQuery()->where($column, $identifier)->first();
@@ -53,7 +59,13 @@ class UserResolver
 
         $user->forceFill($attributes);
         if (! $user->exists || $user->isDirty()) {
-            $user->save();
+            try {
+                $user->save();
+            } catch (UniqueConstraintViolationException $e) {
+                // Created by a parallel first login, or a value already used by another local user
+                $user = $model->newQuery()->where($column, $identifier)->first()
+                    ?? throw new KeycloakException("Impossible d'enregistrer l'utilisateur : une valeur unique est déjà utilisée.", previous: $e);
+            }
         }
 
         return $user;

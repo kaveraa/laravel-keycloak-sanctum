@@ -26,6 +26,19 @@ final class KeycloakClientTest extends TestCase
         self::assertSame(['admin'], $claims['resource_access'][FakeKeycloak::CLIENT_ID]['roles']);
     }
 
+    public function test_cles_publiques_invalides(): void
+    {
+        Http::swap(new \Illuminate\Http\Client\Factory());
+        Http::fake([
+            FakeKeycloak::ISSUER.'/.well-known/openid-configuration' => Http::response(['jwks_uri' => FakeKeycloak::ISSUER.'/certs']),
+            FakeKeycloak::ISSUER.'/certs' => Http::response(['keys' => [['kid' => 'key-1', 'kty' => 'RSA', 'use' => 'sig']]]),
+        ]);
+
+        $this->expectException(KeycloakException::class);
+
+        $this->client()->verify(FakeKeycloak::accessToken());
+    }
+
     public function test_refuse_un_autre_emetteur(): void
     {
         $this->expectException(InvalidTokenException::class);

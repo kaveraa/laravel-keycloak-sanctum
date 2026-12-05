@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Kaveraa\KeycloakSanctum\Tests\Feature;
 
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Event;
 use Kaveraa\KeycloakSanctum\Events\KeycloakLogin;
 use Kaveraa\KeycloakSanctum\KeycloakSanctum;
@@ -45,7 +46,7 @@ final class LoginFlowTest extends TestCase
         $response = $this->loginWithKeycloak()->assertOk();
 
         $response->assertJsonPath('token_type', 'Bearer')
-            ->assertJsonPath('expires_at', null)
+            ->assertJsonPath('expires_at', fn ($date) => $date !== null)
             ->assertJsonPath('user.name', 'Jean Dupont')
             ->assertJsonPath('user.roles', ['admin']);
 
@@ -77,6 +78,38 @@ final class LoginFlowTest extends TestCase
 
         $this->postJson('/sso/token', ['code' => $query['code']])->assertOk();
         $this->postJson('/sso/token', ['code' => $query['code']])->assertStatus(422)->assertJsonPath('error', 'invalid_code');
+    }
+
+    public function test_le_code_n_est_pas_en_clair_dans_le_cache(): void
+    {
+        $this->fakeSocialiteUser(FakeKeycloak::accessToken());
+        $location = $this->get('/sso/callback')->headers->get('Location');
+        parse_str((string) parse_url((string) $location, PHP_URL_QUERY), $query);
+
+        $cached = Cache::get('keycloak-sanctum:code:'.hash('sha256', $query['code']));
+
+        self::assertIsString($cached);
+        self::assertStringNotContainsString('id-token-xyz', $cached);
+    }
+
+    public function test_e_mail_non_verifie_redirige_avec_une_erreur(): void
+    {
+        config(['keycloak-sanctum.users.identifier' => ['column' => 'email', 'claim' => 'email']]);
+        $this->fakeSocialiteUser(FakeKeycloak::accessToken(['email_verified' => false]));
+
+        $location = (string) $this->get('/sso/callback')->headers->get('Location');
+
+        self::assertStringContainsString('error=invalid_user', $location);
+    }
+
+    public function test_jeton_sans_sub(): void
+    {
+        $token = FakeKeycloak::sign(['iss' => FakeKeycloak::ISSUER, 'azp' => FakeKeycloak::CLIENT_ID, 'iat' => time(), 'exp' => time() + 300]);
+        $this->fakeSocialiteUser($token);
+
+        $location = (string) $this->get('/sso/callback')->headers->get('Location');
+
+        self::assertStringContainsString('error=invalid_token', $location);
     }
 
     public function test_code_inconnu_ou_absent(): void

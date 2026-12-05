@@ -141,7 +141,11 @@ class KeycloakClient
             fn ($key) => is_array($key) && ($key['use'] ?? 'sig') === 'sig',
         ));
 
-        return JWK::parseKeySet($jwks, 'RS256');
+        try {
+            return JWK::parseKeySet($jwks, 'RS256');
+        } catch (\Exception $e) {
+            throw new KeycloakException('Clés publiques Keycloak invalides : '.$e->getMessage(), previous: $e);
+        }
     }
 
     private function keyId(string $jwt): ?string

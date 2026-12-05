@@ -54,14 +54,21 @@ class CallbackController
         }
 
         // The token must have been issued for this client
-        if (($tokenClaims['azp'] ?? null) !== $keycloak->clientId()) {
+        if (($tokenClaims['azp'] ?? null) !== $keycloak->clientId() || ! is_string($tokenClaims['sub'] ?? null)) {
             return $this->toFrontend(['error' => 'invalid_token']);
         }
 
         // Profile information (userinfo) completed by the token, which takes precedence
         $claims = array_merge((array) $keycloakUser->getRaw(), $tokenClaims);
 
-        $user = $users->resolve($claims);
+        try {
+            $user = $users->resolve($claims);
+        } catch (KeycloakException $e) {
+            Log::warning('keycloak-sanctum: utilisateur refusé', ['exception' => $e->getMessage()]);
+
+            return $this->toFrontend(['error' => 'invalid_user']);
+        }
+
         if ($user === null) {
             return $this->toFrontend(['error' => 'user_not_found']);
         }
@@ -80,7 +87,7 @@ class CallbackController
         $code = $codes->create([
             'user_id' => $user->getKey(),
             'sid' => $tokenClaims['sid'] ?? $tokenClaims['session_state'] ?? null,
-            'sub' => (string) $tokenClaims['sub'],
+            'sub' => $tokenClaims['sub'],
             'roles' => $appRoles,
             // Full response of the Keycloak server, provided by socialiteproviders/manager
             'id_token' => property_exists($keycloakUser, 'accessTokenResponseBody')

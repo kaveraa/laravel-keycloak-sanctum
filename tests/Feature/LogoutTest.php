@@ -106,12 +106,25 @@ final class LogoutTest extends TestCase
         $this->post('/sso/backchannel-logout')->assertStatus(400);
     }
 
-    public function test_logout_token_rejoue(): void
+    public function test_logout_token_rejoue_sans_erreur(): void
     {
+        // Keycloak retries after a failed revocation: the retry must still be accepted
         $logoutToken = FakeKeycloak::logoutToken(['jti' => 'unique-id']);
 
         $this->post('/sso/backchannel-logout', ['logout_token' => $logoutToken])->assertOk();
-        $this->post('/sso/backchannel-logout', ['logout_token' => $logoutToken])->assertStatus(400);
+        $this->post('/sso/backchannel-logout', ['logout_token' => $logoutToken])->assertOk();
+    }
+
+    public function test_backchannel_logout_avant_l_echange_du_code(): void
+    {
+        $this->fakeSocialiteUser(FakeKeycloak::accessToken());
+        $location = $this->get('/sso/callback')->headers->get('Location');
+        parse_str((string) parse_url((string) $location, PHP_URL_QUERY), $query);
+
+        $this->post('/sso/backchannel-logout', ['logout_token' => FakeKeycloak::logoutToken()])->assertOk();
+
+        $this->postJson('/sso/token', ['code' => $query['code']])->assertStatus(422);
+        self::assertSame(0, PersonalAccessToken::query()->count());
     }
 
     public function test_backchannel_logout_sans_csrf_ni_session(): void
