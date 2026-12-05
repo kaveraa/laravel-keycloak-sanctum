@@ -106,6 +106,11 @@ class CallbackController
         $url = (string) config('keycloak-sanctum.frontend.callback_url', '/login/callback');
         $url = preg_match('#^https?://#', $url) ? $url : url($url);
 
+        $state = session()->pull('keycloak-sanctum.state');
+        if (is_string($state)) {
+            $query['state'] = $state;
+        }
+
         return redirect()->away($url.(str_contains($url, '?') ? '&' : '?').http_build_query($query));
     }
 }

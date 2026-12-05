@@ -6,6 +6,11 @@
 
 ## [Unreleased]
 
+### Added
+
+- **FR** `/sso/login?state=...` : le `state` envoyé par le front revient dans la redirection vers le front, avec le code ou l'erreur. Le front vérifie ainsi que le code vient d'une connexion qu'il a lancée (protection contre le CSRF de connexion). Nécessaire pour `@kaveraa/keycloak-sanctum-vue` 2.x.
+  **EN** `/sso/login?state=...`: the `state` sent by the front-end comes back in the redirect to the front-end, with the code or the error. The front-end can check that the code comes from a login it started (login CSRF protection). Required by `@kaveraa/keycloak-sanctum-vue` 2.x.
+
 ## [1.1.0] - 2026-12-05
 
 ### Changed
