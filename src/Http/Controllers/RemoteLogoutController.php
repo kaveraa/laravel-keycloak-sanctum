@@ -7,11 +7,11 @@ namespace Kaveraa\KeycloakSanctum\Http\Controllers;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Kaveraa\KeycloakSanctum\Events\KeycloakLogout;
 use Kaveraa\KeycloakSanctum\Exceptions\KeycloakException;
 use Kaveraa\KeycloakSanctum\KeycloakClient;
+use Kaveraa\KeycloakSanctum\LoginCodes;
 use Kaveraa\KeycloakSanctum\Models\KeycloakSession;
 
 /**
@@ -25,7 +25,7 @@ class RemoteLogoutController
 {
     private const EVENT = 'http://schemas.openid.net/event/backchannel-logout';
 
-    public function __invoke(Request $request, KeycloakClient $keycloak): Response|JsonResponse
+    public function __invoke(Request $request, KeycloakClient $keycloak, LoginCodes $codes): Response|JsonResponse
     {
         $jwt = $request->input('logout_token');
         if (! is_string($jwt) || $jwt === '') {
@@ -57,11 +57,8 @@ class RemoteLogoutController
             return $this->error("logout_token invalide : {$invalid}.");
         }
 
-        // The same logout token must not be replayed
-        if (isset($claims['jti']) && ! Cache::add('keycloak-sanctum:jti:'.hash('sha256', (string) $claims['jti']), true, 600)) {
-            return $this->error('logout_token déjà utilisé.');
-        }
-
+        // Replaying a logout token is harmless: a failed revocation can then be retried by Keycloak
+        $codes->revoke($sid, $sub);
         $revoked = KeycloakSession::revoke($sid, $sub);
         event(new KeycloakLogout($sid, $sub, $revoked));
 

@@ -144,7 +144,7 @@ window.location.href = 'https://api.example.org/sso/login'
 const params = new URLSearchParams(window.location.search)
 
 if (params.has('error')) {
-  // access_denied, authentication_failed, invalid_token, user_not_found, no_role
+  // access_denied, authentication_failed, invalid_token, user_not_found, invalid_user, no_role
   showError(params.get('error'))
 } else {
   const response = await fetch('https://api.example.org/sso/token', {
@@ -214,6 +214,7 @@ At each login, the user is found with a column of the `users` table and a Keyclo
 ```
 
 - If the user does not exist and `auto_create` is `false`, the login is refused (`?error=user_not_found`).
+- With `'claim' => 'email'`, the login is refused if Keycloak does not mark the e-mail as verified (`email_verified`), and if a unique column is already used by another local user (`?error=invalid_user`).
 - The available claims come from the Keycloak token and profile: `sub`, `email`, `name`, `given_name`, `family_name`, `preferred_username`, and your custom attributes.
 
 ## Roles
@@ -270,7 +271,7 @@ class User extends Authenticatable implements SyncsKeycloakRoles
 - **From the front-end**: `POST /sso/logout` deletes the token and returns the Keycloak logout address (see [Front-end](#front-end)).
 - **From Keycloak**: when the session ends in Keycloak (logout from another application, admin action, end of session), Keycloak calls `/sso/backchannel-logout` and the tokens of the session are deleted.
 - **After inactivity**: with `KEYCLOAK_SANCTUM_IDLE_TIMEOUT=30`, a token not used for 30 minutes is refused. Each request resets the delay. Only the tokens created by this package are affected.
-- **Maximum lifetime**: with `KEYCLOAK_SANCTUM_TOKEN_EXPIRATION=480`, the token expires 8 hours after login, even with activity.
+- **Maximum lifetime**: by default the token expires 8 hours after login (`KEYCLOAK_SANCTUM_TOKEN_EXPIRATION=480`), even with activity. An empty value removes the limit. Schedule `php artisan sanctum:prune-expired` every day to delete the expired tokens.
 
 > **Warning:** the inactivity option uses `Sanctum::authenticateAccessTokensUsing()`. If your application already uses this function, leave the option empty and call your own logic.
 
@@ -309,8 +310,9 @@ By default, the user is sent with `$user->toArray()` (the `$hidden` fields are n
 ## Security
 
 - The Keycloak tokens are checked at each step: signature (public keys of the realm), dates (with 30 seconds of tolerance), issuer and target client.
-- The ends of session sent by Keycloak follow the OpenID Connect Back-Channel Logout 1.0 standard: audience, event, no `nonce`, and replay protection.
-- The exchange code can be used only once, is valid for 60 seconds, and only its hash is stored.
+- The ends of session sent by Keycloak follow the OpenID Connect Back-Channel Logout 1.0 standard: audience, event and no `nonce`. A replayed logout token only revokes the session again, so Keycloak can retry a failed call.
+- The exchange code can be used only once, is valid for 60 seconds, and only its hash is stored. Its data (with the `id_token`) is encrypted in the cache. A code is refused if Keycloak ended the session before the exchange.
+- With several servers, use a shared cache (Redis, Memcached or database) in `keycloak-sanctum.cache.store`.
 - The `id_token` (used for the Keycloak logout) is encrypted in the database with the application key.
 - The Keycloak keys are reloaded at most once per minute: fake tokens cannot make the package call Keycloak again and again.
 

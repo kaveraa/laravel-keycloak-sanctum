@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Kaveraa\KeycloakSanctum\Tests\Feature;
 
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
 use Kaveraa\KeycloakSanctum\Exceptions\KeycloakException;
 use Kaveraa\KeycloakSanctum\KeycloakSanctum;
 use Kaveraa\KeycloakSanctum\Tests\Support\User;
@@ -52,7 +54,28 @@ final class UserResolverTest extends TestCase
         config(['keycloak-sanctum.users.identifier' => ['column' => 'email', 'claim' => 'email']]);
         $existing = User::query()->forceCreate(['email' => 'jean.dupont@example.test']);
 
-        self::assertTrue($this->resolver()->resolve(self::CLAIMS)->is($existing));
+        self::assertTrue($this->resolver()->resolve(self::CLAIMS + ['email_verified' => true])->is($existing));
+    }
+
+    public function test_identification_par_email_non_verifie(): void
+    {
+        config(['keycloak-sanctum.users.identifier' => ['column' => 'email', 'claim' => 'email']]);
+        User::query()->forceCreate(['email' => 'jean.dupont@example.test']);
+
+        $this->expectException(KeycloakException::class);
+
+        $this->resolver()->resolve(self::CLAIMS + ['email_verified' => false]);
+    }
+
+    public function test_valeur_unique_deja_utilisee_par_un_autre_utilisateur(): void
+    {
+        config(['keycloak-sanctum.users.auto_create' => true]);
+        Schema::table('users', fn (Blueprint $table) => $table->unique('email'));
+        User::query()->forceCreate(['keycloak_id' => 'other', 'email' => 'jean.dupont@example.test']);
+
+        $this->expectException(KeycloakException::class);
+
+        $this->resolver()->resolve(self::CLAIMS);
     }
 
     public function test_claim_d_identification_absent(): void

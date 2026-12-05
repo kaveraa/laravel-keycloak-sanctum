@@ -6,6 +6,28 @@
 
 ## [Unreleased]
 
+### Changed
+
+- **FR** Les jetons Sanctum expirent par défaut 8 heures après la connexion (`KEYCLOAK_SANCTUM_TOKEN_EXPIRATION=480`). Une valeur vide supprime la limite.
+  **EN** Sanctum tokens now expire 8 hours after login by default (`KEYCLOAK_SANCTUM_TOKEN_EXPIRATION=480`). An empty value removes the limit.
+- **FR** Avec `'claim' => 'email'`, la connexion est refusée si l'e-mail n'est pas vérifié dans Keycloak (`?error=invalid_user`).
+  **EN** With `'claim' => 'email'`, the login is refused when the e-mail is not verified in Keycloak (`?error=invalid_user`).
+
+### Fixed
+
+- **FR** Un back-channel logout rejoué par Keycloak après un échec est de nouveau accepté, au lieu d'être refusé comme déjà utilisé.
+  **EN** A back-channel logout retried by Keycloak after a failure is accepted again, instead of being refused as already used.
+- **FR** Un code d'échange est refusé si Keycloak a fermé la session avant l'échange.
+  **EN** An exchange code is refused when Keycloak ended the session before the exchange.
+- **FR** Les données du code d'échange, dont l'`id_token`, sont chiffrées dans le cache, et deux échanges simultanés du même code ne donnent plus deux jetons.
+  **EN** The exchange code data, including the `id_token`, is encrypted in the cache, and two parallel exchanges of the same code no longer give two tokens.
+- **FR** Un claim manquant, une valeur unique déjà utilisée ou des clés Keycloak invalides redirigent avec une erreur au lieu de renvoyer une erreur 500.
+  **EN** A missing claim, a unique value already used or invalid Keycloak keys redirect with an error instead of returning a 500 error.
+- **FR** Le jeton Sanctum et sa session Keycloak sont créés dans une même transaction.
+  **EN** The Sanctum token and its Keycloak session are created in the same transaction.
+- **FR** Les rôles ne sont lus en base qu'une fois par requête.
+  **EN** Roles are read from the database only once per request.
+
 ## [1.0.4] - 2026-10-08
 
 ### Documentation

@@ -144,7 +144,7 @@ window.location.href = 'https://api.example.org/sso/login'
 const params = new URLSearchParams(window.location.search)
 
 if (params.has('error')) {
-  // access_denied, authentication_failed, invalid_token, user_not_found, no_role
+  // access_denied, authentication_failed, invalid_token, user_not_found, invalid_user, no_role
   showError(params.get('error'))
 } else {
   const response = await fetch('https://api.example.org/sso/token', {
@@ -214,6 +214,7 @@ Pour déclarer vos propres routes, désactivez celles du paquet (`routes.enabled
 ```
 
 - Si l'utilisateur n'existe pas et que `auto_create` vaut `false`, la connexion est refusée (`?error=user_not_found`).
+- Avec `'claim' => 'email'`, la connexion est refusée si Keycloak n'indique pas l'e-mail comme vérifié (`email_verified`), ainsi que si une colonne unique est déjà utilisée par un autre utilisateur local (`?error=invalid_user`).
 - Les claims disponibles sont ceux du jeton Keycloak et de son profil : `sub`, `email`, `name`, `given_name`, `family_name`, `preferred_username`, et vos attributs personnalisés.
 
 ## Les rôles
@@ -270,7 +271,7 @@ class User extends Authenticatable implements SyncsKeycloakRoles
 - **Depuis le front** : `POST /sso/logout` supprime le jeton et retourne l'adresse de déconnexion Keycloak (voir [Côté front](#côté-front)).
 - **Depuis Keycloak** : quand la session se termine dans Keycloak (déconnexion d'une autre application, action d'un administrateur, fin de session), Keycloak appelle `/sso/backchannel-logout` et les jetons de la session sont supprimés.
 - **Après inactivité** : avec `KEYCLOAK_SANCTUM_IDLE_TIMEOUT=30`, un jeton inutilisé depuis 30 minutes est refusé. Chaque requête repousse le délai. Seuls les jetons créés par ce paquet sont concernés.
-- **Durée maximale** : avec `KEYCLOAK_SANCTUM_TOKEN_EXPIRATION=480`, le jeton expire 8 heures après la connexion, même en cas d'activité.
+- **Durée maximale** : par défaut, le jeton expire 8 heures après la connexion (`KEYCLOAK_SANCTUM_TOKEN_EXPIRATION=480`), même en cas d'activité. Une valeur vide supprime la limite. Planifiez `php artisan sanctum:prune-expired` chaque jour pour supprimer les jetons expirés.
 
 > **Attention :** l'option d'inactivité utilise `Sanctum::authenticateAccessTokensUsing()`. Si votre application utilise déjà cette fonction, laissez l'option vide et appelez votre propre logique.
 
@@ -309,8 +310,9 @@ Par défaut, l'utilisateur est envoyé avec `$user->toArray()` (les champs de `$
 ## Sécurité
 
 - Les jetons Keycloak sont vérifiés à chaque étape : signature (clés publiques du realm), dates (avec 30 secondes de tolérance), émetteur, et client destinataire.
-- Les fins de session envoyées par Keycloak suivent la norme OpenID Connect Back-Channel Logout 1.0 : destinataire, événement, absence de `nonce`, et protection contre le rejeu.
-- Le code d'échange est à usage unique, valable 60 secondes, et seule son empreinte est stockée.
+- Les fins de session envoyées par Keycloak suivent la norme OpenID Connect Back-Channel Logout 1.0 : destinataire, événement et absence de `nonce`. Un logout token rejoué ne fait que révoquer à nouveau la session : Keycloak peut donc réessayer un appel échoué.
+- Le code d'échange est à usage unique, valable 60 secondes, et seule son empreinte est stockée. Ses données (dont l'`id_token`) sont chiffrées dans le cache. Un code est refusé si Keycloak a fermé la session avant l'échange.
+- Avec plusieurs serveurs, utilisez un cache partagé (Redis, Memcached ou base de données) dans `keycloak-sanctum.cache.store`.
 - L'`id_token` (utilisé pour la déconnexion Keycloak) est chiffré en base avec la clé de l'application.
 - Les clés de Keycloak sont rechargées au plus une fois par minute : de faux jetons ne peuvent pas faire interroger Keycloak en boucle.
 

@@ -77,9 +77,11 @@ final class KeycloakSanctum
             return [];
         }
 
-        $session = KeycloakSession::query()->where('personal_access_token_id', $token->getKey())->first();
+        if (! $token->relationLoaded('keycloakSession')) {
+            $token->setRelation('keycloakSession', KeycloakSession::query()->where('personal_access_token_id', $token->getKey())->first());
+        }
 
-        return $session?->roles ?? [];
+        return $token->getRelation('keycloakSession')?->roles ?? [];
     }
 
     /**

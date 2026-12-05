@@ -37,6 +37,7 @@ class KeycloakSanctumServiceProvider extends ServiceProvider
 
         $this->app->bind(LoginCodes::class, fn (Application $app) => new LoginCodes(
             $app['cache']->store($app['config']->get('keycloak-sanctum.cache.store')),
+            $app['encrypter'],
             (int) $app['config']->get('keycloak-sanctum.exchange_code_ttl', 60),
         ));
 

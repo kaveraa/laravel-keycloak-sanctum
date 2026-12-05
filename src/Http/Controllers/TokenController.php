@@ -6,6 +6,7 @@ namespace Kaveraa\KeycloakSanctum\Http\Controllers;
 
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Kaveraa\KeycloakSanctum\Exceptions\KeycloakException;
 use Kaveraa\KeycloakSanctum\KeycloakSanctum;
 use Kaveraa\KeycloakSanctum\LoginCodes;
@@ -38,15 +39,19 @@ class TokenController
         $expiration = config('keycloak-sanctum.token.expiration');
         $expiresAt = $expiration !== null && $expiration !== '' ? now()->addMinutes((int) $expiration) : null;
 
-        $newToken = $user->createToken((string) config('keycloak-sanctum.token.name', 'keycloak'), ['*'], $expiresAt);
+        $newToken = DB::transaction(function () use ($user, $expiresAt, $payload) {
+            $newToken = $user->createToken((string) config('keycloak-sanctum.token.name', 'keycloak'), ['*'], $expiresAt);
 
-        KeycloakSession::query()->create([
-            'personal_access_token_id' => $newToken->accessToken->getKey(),
-            'sid' => $payload['sid'],
-            'sub' => $payload['sub'],
-            'roles' => $payload['roles'],
-            'id_token' => $payload['id_token'],
-        ]);
+            KeycloakSession::query()->create([
+                'personal_access_token_id' => $newToken->accessToken->getKey(),
+                'sid' => $payload['sid'],
+                'sub' => $payload['sub'],
+                'roles' => $payload['roles'],
+                'id_token' => $payload['id_token'],
+            ]);
+
+            return $newToken;
+        });
 
         return response()->json([
             'token' => $newToken->plainTextToken,
