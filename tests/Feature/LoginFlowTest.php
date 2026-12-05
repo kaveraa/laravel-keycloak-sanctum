@@ -138,6 +138,22 @@ final class LoginFlowTest extends TestCase
         self::assertMatchesRegularExpression('#^https://front\.example\.test/login/callback\?code=[A-Za-z0-9]{64}$#', $location);
     }
 
+    public function test_le_state_du_front_revient_avec_le_code(): void
+    {
+        $provider = Mockery::mock(AbstractProvider::class);
+        $provider->shouldReceive('scopes')->andReturnSelf();
+        $provider->shouldReceive('redirect')->andReturn(new RedirectResponse(FakeKeycloak::ISSUER.'/auth'));
+        Socialite::shouldReceive('driver')->with('keycloak')->andReturn($provider);
+
+        $this->get('/sso/login?state=front-state-0123456789')->assertSessionHas('keycloak-sanctum.state', 'front-state-0123456789');
+        $this->get('/sso/login?state=<script>')->assertSessionMissing('keycloak-sanctum.state');
+
+        $this->withSession(['keycloak-sanctum.state' => 'front-state-0123456789'])
+            ->get('/sso/callback?error=access_denied')
+            ->assertRedirect('https://front.example.test/login/callback?error=access_denied&state=front-state-0123456789')
+            ->assertSessionMissing('keycloak-sanctum.state');
+    }
+
     public function test_connexion_annulee_dans_keycloak(): void
     {
         $this->get('/sso/callback?error=access_denied')
