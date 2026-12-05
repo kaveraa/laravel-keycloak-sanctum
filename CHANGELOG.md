@@ -6,6 +6,8 @@
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-05
+
 ### Added
 
 - **FR** `/sso/login?state=...` : le `state` envoyé par le front revient dans la redirection vers le front, avec le code ou l'erreur. Le front vérifie ainsi que le code vient d'une connexion qu'il a lancée (protection contre le CSRF de connexion). Nécessaire pour `@kaveraa/keycloak-sanctum-vue` 2.x.
@@ -87,6 +89,7 @@
 - **FR** Commande `keycloak-sanctum:install`, événements `KeycloakLogin` et `KeycloakLogout`, points de personnalisation.
   **EN** `keycloak-sanctum:install` command, `KeycloakLogin` and `KeycloakLogout` events, customization hooks.
 
+[1.2.0]: https://github.com/kaveraa/laravel-keycloak-sanctum/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/kaveraa/laravel-keycloak-sanctum/compare/v1.0.4...v1.1.0
 [1.0.4]: https://github.com/kaveraa/laravel-keycloak-sanctum/compare/v1.0.3...v1.0.4
 [1.0.3]: https://github.com/kaveraa/laravel-keycloak-sanctum/compare/v1.0.2...v1.0.3
